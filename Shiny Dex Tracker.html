@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shiny Dex Tracker — National Dex #0001–#1025</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            dexbg: '#0b0f19',
+            dexcard: '#131a2a',
+            dexcard2: '#1a2338',
+            dexborder: '#25324d',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbars & subtle visual polish */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #283655;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4f7a;
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .shiny-shimmer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.16), transparent);
+      animation: shimmer 2.8s infinite;
+      pointer-events: none;
+    }
+
+    .sprite-img {
+      image-rendering: auto;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+    .dex-card:hover .sprite-img {
+      transform: scale(1.07);
+    }
+  </style>
+</head>
+<body class="bg-dexbg text-slate-100 font-sans min-h-screen flex flex-col selection:bg-amber-400/30 selection:text-amber-200">
+
+  <!-- Toast Notification Container (replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Top Navigation & Utility Header -->
+  <header class="sticky top-0 z-30 bg-dexbg/90 backdrop-blur-md border-b border-dexborder">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Pokeball / Shiny Star SVG Emblem -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-rose-500 to-indigo-600 p-[2px] shadow-lg shadow-rose-950/50 shrink-0">
+          <div class="w-full h-full rounded-[10px] bg-dexcard flex items-center justify-center">
+            <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2l2.35 5.65L20 8.5l-4.2 3.85L17 18l-5-2.9L7 18l1.2-5.65L4 8.5l5.65-.85L12 2z"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Shiny Dex Tracker</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+              #0001–#1025
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            Track shinies, resets, duplicates, fails, shiny locks, games &amp; regional milestones
+          </p>
+        </div>
+      </div>
+
+      <!-- Data Backup & Reset Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-export" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-dexcard2 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer">
+          Export JSON
+        </button>
+        <label for="import-file"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-dexcard2 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer">
+          Import JSON
+        </label>
+        <input id="import-file" type="file" accept="application/json" class="hidden" />
+        <button id="btn-reset-all" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 border border-rose-800/60 transition cursor-pointer">
+          Reset Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <!-- 1. ACTIVE HUNT BANNER -->
+    <section id="active-hunt-banner" aria-label="Currently Hunting Banner"
+      class="rounded-2xl border border-amber-400/35 bg-gradient-to-r from-dexcard via-dexcard2 to-slate-900 p-4 sm:p-5 shadow-xl shadow-black/30">
+      <!-- Populated dynamically via JS -->
+    </section>
+
+    <!-- 2. STATISTICS DASHBOARD -->
+    <section aria-label="Statistics Trackers" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="rounded-xl bg-dexcard border border-dexborder p-3.5">
+        <div class="text-xs font-medium text-slate-400">Unique Shinies</div>
+        <div id="stat-unique" class="mt-1 text-2xl font-extrabold text-amber-300">0</div>
+        <div id="stat-unique-pct" class="text-[11px] text-slate-400 mt-0.5">0.0% of 1025</div>
+      </div>
+      <div class="rounded-xl bg-dexcard border border-dexborder p-3.5">
+        <div class="text-xs font-medium text-slate-400">Duplicates</div>
+        <div id="stat-dups" class="mt-1 text-2xl font-extrabold text-cyan-300">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Extra shiny copies</div>
+      </div>
+      <div class="rounded-xl bg-dexcard border border-dexborder p-3.5">
+        <div class="text-xs font-medium text-slate-400">Total Resets</div>
+        <div id="stat-resets" class="mt-1 text-2xl font-extrabold text-emerald-300">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Soft resets / encounters</div>
+      </div>
+      <div class="rounded-xl bg-dexcard border border-dexborder p-3.5">
+        <div class="text-xs font-medium text-slate-400">Total Fails</div>
+        <div id="stat-fails" class="mt-1 text-2xl font-extrabold text-rose-400">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Missed / KO'd shinies</div>
+      </div>
+      <div class="rounded-xl bg-dexcard border border-dexborder p-3.5">
+        <div class="text-xs font-medium text-slate-400">Shiny Locked</div>
+        <div id="stat-locked" class="mt-1 text-2xl font-extrabold text-purple-300">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Marked as locked</div>
+      </div>
+      <div class="rounded-xl bg-dexcard border border-dexborder p-3.5">
+        <div class="text-xs font-medium text-slate-400">Total Shiny Pulls</div>
+        <div id="stat-total-shinies" class="mt-1 text-2xl font-extrabold text-white">0</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Unique + Duplicates</div>
+      </div>
+    </section>
+
+    <!-- 3. OVERALL & REGIONAL PROGRESS BARS -->
+    <section aria-label="Progress Bars" class="rounded-2xl bg-dexcard border border-dexborder p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white">Shiny Dex Progress</h2>
+          <p class="text-xs text-slate-400">Click any region bar to filter by that generation</p>
+        </div>
+        <div id="overall-progress-label" class="text-sm font-bold text-amber-300">0 / 1025 (0.00%)</div>
+      </div>
+
+      <!-- Overall Bar -->
+      <div class="w-full h-3.5 rounded-full bg-slate-900 border border-dexborder overflow-hidden">
+        <div id="overall-progress-bar"
+          class="h-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 transition-all duration-300"
+          style="width: 0%"></div>
+      </div>
+
+      <!-- 9 Regional Bars -->
+      <div id="region-progress-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1"></div>
+    </section>
+
+    <!-- 4. MILESTONES & REWARD SYSTEM -->
+    <section aria-label="Milestones and Rewards" class="rounded-2xl bg-dexcard border border-dexborder p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-white">Hunter Rank &amp; Milestone Rewards</h2>
+            <span id="hunter-rank-badge"
+              class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+              Rank: Novice Spark
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Hit shiny thresholds across the National Dex and individual regions to earn titles, rewards &amp; shiny charms
+          </p>
+        </div>
+        <div id="milestones-unlocked-count" class="text-xs font-semibold text-amber-300 bg-amber-400/10 border border-amber-400/25 px-3 py-1.5 rounded-lg">
+          0 / 0 Milestones Unlocked
+        </div>
+      </div>
+
+      <!-- Global Milestones -->
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">National Dex Milestones</h3>
+        <div id="global-milestones-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Regional Milestone Summary -->
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Regional Milestones (3 / 8 / 15 Shinies per Region)</h3>
+        <div id="regional-milestones-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 5. SEARCH, GENERATION & FILTER CONTROLS -->
+    <section aria-label="Search and Filters" class="rounded-2xl bg-dexcard border border-dexborder p-4 sm:p-5 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <!-- Search Input -->
+        <div class="md:col-span-5 relative">
+          <label for="search-input" class="sr-only">Search by name, number, or type</label>
+          <input id="search-input" type="text"
+            placeholder="Search name, # number (e.g. 6, #0006), or type (fire, dragon)..."
+            class="w-full rounded-xl bg-slate-900/90 border border-dexborder focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 outline-none px-4 py-2.5 text-sm text-white placeholder-slate-500 transition" />
+          <button id="btn-clear-search" type="button" title="Clear search"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs px-2 py-1 rounded-md bg-slate-800 text-slate-300 hover:text-white cursor-pointer">
+            Clear
+          </button>
+        </div>
+
+        <!-- Generation Filter -->
+        <div class="md:col-span-3">
+          <label for="gen-filter" class="sr-only">Filter by Generation / Region</label>
+          <select id="gen-filter"
+            class="w-full rounded-xl bg-slate-900/90 border border-dexborder focus:border-amber-400 outline-none px-3.5 py-2.5 text-sm text-white cursor-pointer">
+            <option value="all">All Generations (1–9)</option>
+          </select>
+        </div>
+
+        <!-- Type Filter -->
+        <div class="md:col-span-2">
+          <label for="type-filter" class="sr-only">Filter by Type</label>
+          <select id="type-filter"
+            class="w-full rounded-xl bg-slate-900/90 border border-dexborder focus:border-amber-400 outline-none px-3.5 py-2.5 text-sm text-white capitalize cursor-pointer">
+            <option value="all">All Types</option>
+          </select>
+        </div>
+
+        <!-- Page Size Selector -->
+        <div class="md:col-span-2">
+          <label for="page-size" class="sr-only">Items per page</label>
+          <select id="page-size"
+            class="w-full rounded-xl bg-slate-900/90 border border-dexborder focus:border-amber-400 outline-none px-3.5 py-2.5 text-sm text-white cursor-pointer">
+            <option value="48">48 / page</option>
+            <option value="96" selected>96 / page</option>
+            <option value="200">200 / page</option>
+            <option value="1025">All 1025</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Status Filter Pills -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div id="status-pills" class="flex flex-wrap items-center gap-2">
+          <button data-status="all" type="button"
+            class="status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-400 text-slate-950 transition cursor-pointer">
+            All Pokémon
+          </button>
+          <button data-status="shiny" type="button"
+            class="status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer">
+            Shiny Caught
+          </button>
+          <button data-status="unshiny" type="button"
+            class="status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer">
+            Not Shiny
+          </button>
+          <button data-status="hunting" type="button"
+            class="status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer">
+            Currently Hunting
+          </button>
+          <button data-status="locked" type="button"
+            class="status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer">
+            Shiny Locked
+          </button>
+          <button data-status="activity" type="button"
+            class="status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer">
+            Has Resets / Dups / Fails
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="results-count" class="text-xs font-medium text-slate-400">Showing 0 Pokémon</span>
+          <button id="btn-reset-filters" type="button"
+            class="text-xs font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer">
+            Reset Filters
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. POKEMON GRID -->
+    <section aria-label="National Dex Cards">
+      <div id="pokemon-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden rounded-2xl bg-dexcard border border-dexborder p-10 text-center space-y-2 mt-4">
+        <p class="text-base font-bold text-white">No Pokémon match your filters</p>
+        <p class="text-xs text-slate-400">Try clearing your search query, switching generations, or resetting status filters.</p>
+      </div>
+
+      <!-- Pagination Controls -->
+      <div id="pagination-bar" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-dexcard border border-dexborder px-4 py-3">
+        <div id="page-info" class="text-xs font-medium text-slate-400">Page 1 of 1</div>
+        <div class="flex items-center gap-2">
+          <button id="btn-prev-page" type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-white border border-dexborder transition cursor-pointer">
+            Previous
+          </button>
+          <button id="btn-next-page" type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-white border border-dexborder transition cursor-pointer">
+            Next
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Custom Game Modal (Non-blocking UI instead of prompt/alert) -->
+  <div id="game-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div class="w-full max-w-md rounded-2xl bg-dexcard border border-dexborder p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="game-modal-title" class="text-base font-bold text-white">Set Pokémon Game</h3>
+        <button id="btn-close-game-modal" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">Choose a Pokémon game or enter a custom game / hunt method note.</p>
+
+      <div class="space-y-3">
+        <div>
+          <label for="game-preset-select" class="block text-xs font-semibold text-slate-300 mb-1">Preset Games</label>
+          <select id="game-preset-select"
+            class="w-full rounded-xl bg-slate-900 border border-dexborder px-3 py-2 text-sm text-white outline-none focus:border-amber-400">
+            <option value="">— Select a game —</option>
+            <option value="Red / Blue / Yellow">Red / Blue / Yellow</option>
+            <option value="Gold / Silver / Crystal">Gold / Silver / Crystal</option>
+            <option value="Ruby / Sapphire / Emerald">Ruby / Sapphire / Emerald</option>
+            <option value="FireRed / LeafGreen">FireRed / LeafGreen</option>
+            <option value="Diamond / Pearl / Platinum">Diamond / Pearl / Platinum</option>
+            <option value="HeartGold / SoulSilver">HeartGold / SoulSilver</option>
+            <option value="Black / White">Black / White</option>
+            <option value="Black 2 / White 2">Black 2 / White 2</option>
+            <option value="X / Y">X / Y</option>
+            <option value="Omega Ruby / Alpha Sapphire">Omega Ruby / Alpha Sapphire</option>
+            <option value="Sun / Moon">Sun / Moon</option>
+            <option value="Ultra Sun / Ultra Moon">Ultra Sun / Ultra Moon</option>
+            <option value="Let's Go Pikachu / Eevee">Let's Go Pikachu / Eevee</option>
+            <option value="Sword / Shield">Sword / Shield</option>
+            <option value="Brilliant Diamond / Shining Pearl">Brilliant Diamond / Shining Pearl</option>
+            <option value="Legends: Arceus">Legends: Arceus</option>
+            <option value="Scarlet / Violet">Scarlet / Violet</option>
+            <option value="Pokémon GO">Pokémon GO</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="game-custom-input" class="block text-xs font-semibold text-slate-300 mb-1">Custom Game or Note</label>
+          <input id="game-custom-input" type="text" placeholder="e.g. Scarlet (Outbreak) or Crystal VC"
+            class="w-full rounded-xl bg-slate-900 border border-dexborder px-3 py-2 text-sm text-white outline-none focus:border-amber-400" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-clear-game" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-dexborder cursor-pointer">
+          Clear Game
+        </button>
+        <button id="btn-save-game" type="button"
+          class="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer">
+          Save Game
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Modal (Non-blocking UI instead of confirm()) -->
+  <div id="confirm-reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-dexcard border border-rose-800/60 p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-bold text-white">Reset All Tracker Data?</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        This will clear all checked shinies, duplicates, resets, fails, shiny locks, games, active hunt, and unlocked milestones from this browser. Consider exporting a JSON backup first!
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-cancel-reset" type="button"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder cursor-pointer">
+          Cancel
+        </button>
+        <button id="btn-confirm-reset" type="button"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer">
+          Yes, Reset Everything
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * SHINY DEX TRACKER — COMPLETE NATIONAL DEX (#0001 - #1025)
+     * =========================================================================
+     * Architectural Overview:
+     * 1. REGIONS & BASE DEX DATA: Defines all 9 generations/regions (#1-#1025),
+     *    complete #1-#151 names/types as an instant guaranteed baseline, and
+     *    synthesizes/enriches #152-#1025 with live PokeAPI v2 batch hydration
+     *    plus resilient fallback sprite URLs so all 1025 render reliably.
+     * 2. USER STATE & PERSISTENCE: Stores per-Pokémon entries (shiny, locked,
+     *    resets, dups, fails, game), activeHuntId, and unlockedMilestones in
+     *    localStorage with JSON export/import.
+     * 3. MILESTONES & REWARDS: Evaluates global dex milestones & per-region
+     *    milestones, computes Hunter Rank, and triggers toast notifications
+     *    whenever a new milestone is unlocked.
+     * 4. RENDERING & INTERACTIONS: Renders Active Hunt banner, statistics strip,
+     *    overall + regional progress bars, milestone cards, filter controls,
+     *    and paginated/filtered Pokémon cards with delegated event handling.
+     */
+
+    const STORAGE_KEY = 'shiny_dex_tracker_v1_state';
+    const TOTAL_POKEMON = 1025;
+
+    // Official Generation / Region boundaries for #0001-#1025
+    const REGIONS = [
+      { id: 1, name: 'Kanto', start: 1, end: 151, accent: 'from-rose-500 to-orange-400' },
+      { id: 2, name: 'Johto', start: 152, end: 251, accent: 'from-amber-400 to-yellow-300' },
+      { id: 3, name: 'Hoenn', start: 252, end: 386, accent: 'from-emerald-500 to-teal-400' },
+      { id: 4, name: 'Sinnoh', start: 387, end: 493, accent: 'from-sky-500 to-indigo-400' },
+      { id: 5, name: 'Unova', start: 494, end: 649, accent: 'from-slate-300 to-zinc-500' },
+      { id: 6, name: 'Kalos', start: 650, end: 721, accent: 'from-blue-500 to-pink-400' },
+      { id: 7, name: 'Alola', start: 722, end: 809, accent: 'from-orange-400 to-amber-300' },
+      { id: 8, name: 'Galar', start: 810, end: 905, accent: 'from-fuchsia-500 to-cyan-400' },
+      { id: 9, name: 'Paldea', start: 906, end: 1025, accent: 'from-violet-500 to-rose-400' },
+    ];
+
+    const ALL_TYPES = [
+      'normal', 'fire', 'water', 'electric', 'grass', 'ice',
+      'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug',
+      'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'
+    ];
+
+    const TYPE_BADGE_COLORS = {
+      normal: 'bg-stone-500/25 text-stone-200 border-stone-400/30',
+      fire: 'bg-orange-500/25 text-orange-200 border-orange-400/30',
+      water: 'bg-sky-500/25 text-sky-200 border-sky-400/30',
+      electric: 'bg-yellow-400/25 text-yellow-200 border-yellow-300/30',
+      grass: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/30',
+      ice: 'bg-cyan-400/25 text-cyan-200 border-cyan-300/30',
+      fighting: 'bg-red-600/25 text-red-200 border-red-500/30',
+      poison: 'bg-purple-500/25 text-purple-200 border-purple-400/30',
+      ground: 'bg-amber-700/30 text-amber-200 border-amber-500/30',
+      flying: 'bg-indigo-400/25 text-indigo-200 border-indigo-300/30',
+      psychic: 'bg-pink-500/25 text-pink-200 border-pink-400/30',
+      bug: 'bg-lime-500/25 text-lime-200 border-lime-400/30',
+      rock: 'bg-yellow-700/30 text-yellow-200 border-yellow-600/30',
+      ghost: 'bg-violet-700/30 text-violet-200 border-violet-500/30',
+      dragon: 'bg-indigo-600/30 text-indigo-200 border-indigo-400/30',
+      dark: 'bg-slate-700/50 text-slate-200 border-slate-500/30',
+      steel: 'bg-slate-400/25 text-slate-200 border-slate-300/30',
+      fairy: 'bg-rose-400/25 text-rose-200 border-rose-300/30',
+    };
+
+    // Global Dex Milestones & Rewards
+    const GLOBAL_MILESTONES = [
+      { id: 'g_1', count: 1, title: 'First Spark', reward: 'Title: "Spark Seeker" • Shiny Log Unlocked' },
+      { id: 'g_10', count: 10, title: 'Double Digits', reward: 'Reward: Virtual Shiny Charm Lv.1' },
+      { id: 'g_25', count: 25, title: 'Quarter Century', reward: 'Title: "Dedicated Hunter" • +5% Luck Aura' },
+      { id: 'g_50', count: 50, title: 'Half-Century Club', reward: 'Reward: Master Ball Emblem' },
+      { id: 'g_100', count: 100, title: 'Centurion', reward: 'Title: "Shiny Centurion" • Gold Dex Frame' },
+      { id: 'g_250', count: 250, title: 'Grand Collector', reward: 'Reward: Prism Charm' },
+      { id: 'g_500', count: 500, title: 'Halfway Living Dex', reward: 'Title: "Mythic Tracker"' },
+      { id: 'g_1025', count: 1025, title: 'National Shiny Master', reward: 'Ultimate Reward: Crown of the 1025', dynamicCatchAll: true },
+    ];
+
+    // Per-Region Milestone Tiers
+    const REGION_TIERS = [
+      { tier: 'bronze', count: 3, label: 'Bronze (3)' },
+      { tier: 'silver', count: 8, label: 'Silver (8)' },
+      { tier: 'gold', count: 15, label: 'Gold (15)' },
+    ];
+
+    // Baseline Gen 1 names/types so search & display work immediately even before network finishes
+    const GEN1_BASELINE = {
+      1: ['Bulbasaur', ['grass', 'poison']], 2: ['Ivysaur', ['grass', 'poison']], 3: ['Venusaur', ['grass', 'poison']],
+      4: ['Charmander', ['fire']], 5: ['Charmeleon', ['fire']], 6: ['Charizard', ['fire', 'flying']],
+      7: ['Squirtle', ['water']], 8: ['Wartortle', ['water']], 9: ['Blastoise', ['water']],
+      10: ['Caterpie', ['bug']], 11: ['Metapod', ['bug']], 12: ['Butterfree', ['bug', 'flying']],
+      13: ['Weedle', ['bug', 'poison']], 14: ['Kakuna', ['bug', 'poison']], 15: ['Beedrill', ['bug', 'poison']],
+      16: ['Pidgey', ['normal', 'flying']], 17: ['Pidgeotto', ['normal', 'flying']], 18: ['Pidgeot', ['normal', 'flying']],
+      19: ['Rattata', ['normal']], 20: ['Raticate', ['normal']], 21: ['Spearow', ['normal', 'flying']],
+      22: ['Fearow', ['normal', 'flying']], 23: ['Ekans', ['poison']], 24: ['Arbok', ['poison']],
+      25: ['Pikachu', ['electric']], 26: ['Raichu', ['electric']], 27: ['Sandshrew', ['ground']],
+      28: ['Sandslash', ['ground']], 29: ['Nidoran♀', ['poison']], 30: ['Nidorina', ['poison']],
+      31: ['Nidoqueen', ['poison', 'ground']], 32: ['Nidoran♂', ['poison']], 33: ['Nidorino', ['poison']],
+      34: ['Nidoking', ['poison', 'ground']], 35: ['Clefairy', ['fairy']], 36: ['Clefable', ['fairy']],
+      37: ['Vulpix', ['fire']], 38: ['Ninetales', ['fire']], 39: ['Jigglypuff', ['normal', 'fairy']],
+      40: ['Wigglytuff', ['normal', 'fairy']], 41: ['Zubat', ['poison', 'flying']], 42: ['Golbat', ['poison', 'flying']],
+      43: ['Oddish', ['grass', 'poison']], 44: ['Gloom', ['grass', 'poison']], 45: ['Vileplume', ['grass', 'poison']],
+      46: ['Paras', ['bug', 'grass']], 47: ['Parasect', ['bug', 'grass']], 48: ['Venonat', ['bug', 'poison']],
+      49: ['Venomoth', ['bug', 'poison']], 50: ['Diglett', ['ground']], 51: ['Dugtrio', ['ground']],
+      52: ['Meowth', ['normal']], 53: ['Persian', ['normal']], 54: ['Psyduck', ['water']],
+      55: ['Golduck', ['water']], 56: ['Mankey', ['fighting']], 57: ['Primeape', ['fighting']],
+      58: ['Growlithe', ['fire']], 59: ['Arcanine', ['fire']], 60: ['Poliwag', ['water']],
+      61: ['Poliwhirl', ['water']], 62: ['Poliwrath', ['water', 'fighting']], 63: ['Abra', ['psychic']],
+      64: ['Kadabra', ['psychic']], 65: ['Alakazam', ['psychic']], 66: ['Machop', ['fighting']],
+      67: ['Machoke', ['fighting']], 68: ['Machamp', ['fighting']], 69: ['Bellsprout', ['grass', 'poison']],
+      70: ['Weepinbell', ['grass', 'poison']], 71: ['Victreebel', ['grass', 'poison']], 72: ['Tentacool', ['water', 'poison']],
+      73: ['Tentacruel', ['water', 'poison']], 74: ['Geodude', ['rock', 'ground']], 75: ['Graveler', ['rock', 'ground']],
+      76: ['Golem', ['rock', 'ground']], 77: ['Ponyta', ['fire']], 78: ['Rapidash', ['fire']],
+      79: ['Slowpoke', ['water', 'psychic']], 80: ['Slowbro', ['water', 'psychic']], 81: ['Magnemite', ['electric', 'steel']],
+      82: ['Magneton', ['electric', 'steel']], 83: ['Farfetch\'d', ['normal', 'flying']], 84: ['Doduo', ['normal', 'flying']],
+      85: ['Dodrio', ['normal', 'flying']], 86: ['Seel', ['water']], 87: ['Dewgong', ['water', 'ice']],
+      88: ['Grimer', ['poison']], 89: ['Muk', ['poison']], 90: ['Shellder', ['water']],
+      91: ['Cloyster', ['water', 'ice']], 92: ['Gastly', ['ghost', 'poison']], 93: ['Haunter', ['ghost', 'poison']],
+      94: ['Gengar', ['ghost', 'poison']], 95: ['Onix', ['rock', 'ground']], 96: ['Drowzee', ['psychic']],
+      97: ['Hypno', ['psychic']], 98: ['Krabby', ['water']], 99: ['Kingler', ['water']],
+      100: ['Voltorb', ['electric']], 101: ['Electrode', ['electric']], 102: ['Exeggcute', ['grass', 'psychic']],
+      103: ['Exeggutor', ['grass', 'psychic']], 104: ['Cubone', ['ground']], 105: ['Marowak', ['ground']],
+      106: ['Hitmonlee', ['fighting']], 107: ['Hitmonchan', ['fighting']], 108: ['Lickitung', ['normal']],
+      109: ['Koffing', ['poison']], 110: ['Weezing', ['poison']], 111: ['Rhyhorn', ['ground', 'rock']],
+      112: ['Rhydon', ['ground', 'rock']], 113: ['Chansey', ['normal']], 114: ['Tangela', ['grass']],
+      115: ['Kangaskhan', ['normal']], 116: ['Horsea', ['water']], 117: ['Seadra', ['water']],
+      118: ['Goldeen', ['water']], 119: ['Seaking', ['water']], 120: ['Staryu', ['water']],
+      121: ['Starmie', ['water', 'psychic']], 122: ['Mr. Mime', ['psychic', 'fairy']], 123: ['Scyther', ['bug', 'flying']],
+      124: ['Jynx', ['ice', 'psychic']], 125: ['Electabuzz', ['electric']], 126: ['Magmar', ['fire']],
+      127: ['Pinsir', ['bug']], 128: ['Tauros', ['normal']], 129: ['Magikarp', ['water']],
+      130: ['Gyarados', ['water', 'flying']], 131: ['Lapras', ['water', 'ice']], 132: ['Ditto', ['normal']],
+      133: ['Eevee', ['normal']], 134: ['Vaporeon', ['water']], 135: ['Jolteon', ['electric']],
+      136: ['Flareon', ['fire']], 137: ['Porygon', ['normal']], 138: ['Omanyte', ['rock', 'water']],
+      139: ['Omastar', ['rock', 'water']], 140: ['Kabuto', ['rock', 'water']], 141: ['Kabutops', ['rock', 'water']],
+      142: ['Aerodactyl', ['rock', 'flying']], 143: ['Snorlax', ['normal']], 144: ['Articuno', ['ice', 'flying']],
+      145: ['Zapdos', ['electric', 'flying']], 146: ['Moltres', ['fire', 'flying']], 147: ['Dratini', ['dragon']],
+      148: ['Dragonair', ['dragon']], 149: ['Dragonite', ['dragon', 'flying']], 150: ['Mewtwo', ['psychic']],
+      151: ['Mew', ['psychic']],
+    };
+
+    function getRegionById(id) {
+      return REGIONS.find((r) => id >= r.start && id <= r.end) || REGIONS[0];
+    }
+
+    function formatDex(id) {
+      return '#' + String(id).padStart(4, '0');
+    }
+
+    function getCatchAllTarget(totalLocked) {
+      const lockedCount = Math.max(0, Number(totalLocked) || 0);
+      return Math.max(1, TOTAL_POKEMON - lockedCount);
+    }
+
+    function getEffectiveMilestoneTarget(milestone, stats) {
+      if (milestone && milestone.dynamicCatchAll) {
+        return getCatchAllTarget(stats.totalLocked);
+      }
+      return milestone.count;
+    }
+
+    function getSpriteUrls(id, shiny) {
+      // Official artwork (PokeAPI GitHub raw) + fallback to PokeAPI sprite CDN + SVG fallback
+      const normalOfficial = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+      const shinyOfficial = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${id}.png`;
+      const fallbackUrl = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${shiny ? 'shiny/' : ''}${id}.png`;
+      return {
+        primary: shiny ? shinyOfficial : normalOfficial,
+        fallback: fallbackUrl,
+      };
+    }
+
+    // Build initial catalog for all 1025 Pokémon
+    const catalog = Array.from({ length: TOTAL_POKEMON }, (_, idx) => {
+      const id = idx + 1;
+      const region = getRegionById(id);
+      const base = GEN1_BASELINE[id];
+      return {
+        id,
+        dex: formatDex(id),
+        name: base ? base[0] : `Pokémon #${String(id).padStart(4, '0')}`,
+        types: base ? base[1] : ['normal'],
+        genId: region.id,
+        regionName: region.name,
+      };
+    });
+
+    // Default persisted user state
+    function createDefaultState() {
+      return {
+        entries: {}, // key: String(id) -> { shiny, locked, resets, dups, fails, game }
+        activeHuntId: null,
+        unlockedMilestones: [],
+      };
+    }
+
+    let state = loadState();
+    let activeGameModalId = null;
+
+    // UI Filter & Pagination State
+    const viewState = {
+      search: '',
+      gen: 'all',
+      type: 'all',
+      status: 'all',
+      page: 1,
+      pageSize: 96,
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          entries: parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {},
+          activeHuntId: typeof parsed.activeHuntId === 'number' ? parsed.activeHuntId : null,
+          unlockedMilestones: Array.isArray(parsed.unlockedMilestones) ? parsed.unlockedMilestones : [],
+        };
+      } catch (err) {
+        console.error('Failed to load state from localStorage:', err);
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Failed to save state to localStorage:', err);
+      }
+    }
+
+    function getEntry(id) {
+      const key = String(id);
+      if (!state.entries[key]) {
+        state.entries[key] = {
+          shiny: false,
+          locked: false,
+          resets: 0,
+          dups: 0,
+          fails: 0,
+          game: '',
+        };
+      }
+      return state.entries[key];
+    }
+
+    // Toast notification helper
+    function showToast(title, message, tone = 'amber') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const palette = {
+        amber: 'border-amber-400/50 bg-slate-900/95 text-amber-200',
+        emerald: 'border-emerald-400/50 bg-slate-900/95 text-emerald-200',
+        rose: 'border-rose-500/50 bg-slate-900/95 text-rose-200',
+        indigo: 'border-indigo-400/50 bg-slate-900/95 text-indigo-200',
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-xl border ${palette[tone] || palette.amber} px-4 py-3 shadow-2xl transition-all duration-300`;
+      toast.innerHTML = `
+        <div class="text-xs font-extrabold tracking-wide uppercase">${escapeHtml(title)}</div>
+        <div class="text-xs text-slate-300 mt-0.5">${escapeHtml(message)}</div>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTitleCase(slug) {
+      return String(slug)
+        .split('-')
+        .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ''))
+        .join(' ');
+    }
+
+    // Populate filter dropdowns once
+    function initFilterOptions() {
+      const genSelect = document.getElementById('gen-filter');
+      REGIONS.forEach((r) => {
+        const opt = document.createElement('option');
+        opt.value = String(r.id);
+        opt.textContent = `Gen ${r.id} — ${r.name} (${formatDex(r.start)}–${formatDex(r.end)})`;
+        genSelect.appendChild(opt);
+      });
+
+      const typeSelect = document.getElementById('type-filter');
+      ALL_TYPES.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        typeSelect.appendChild(opt);
+      });
+    }
+
+    // Compute aggregated statistics & regional counts
+    function computeStats() {
+      let uniqueShinies = 0;
+      let totalDups = 0;
+      let totalResets = 0;
+      let totalFails = 0;
+      let totalLocked = 0;
+
+      const regionShinies = {};
+      REGIONS.forEach((r) => {
+        regionShinies[r.id] = 0;
+      });
+
+      for (let id = 1; id <= TOTAL_POKEMON; id++) {
+        const e = state.entries[String(id)];
+        if (!e) continue;
+        if (e.shiny) {
+          uniqueShinies++;
+          const reg = getRegionById(id);
+          regionShinies[reg.id] = (regionShinies[reg.id] || 0) + 1;
+        }
+        totalDups += Number(e.dups) || 0;
+        totalResets += Number(e.resets) || 0;
+        totalFails += Number(e.fails) || 0;
+        if (e.locked) totalLocked++;
+      }
+
+      return {
+        uniqueShinies,
+        totalDups,
+        totalResets,
+        totalFails,
+        totalLocked,
+        totalShinyPulls: uniqueShinies + totalDups,
+        regionShinies,
+      };
+    }
+
+    // Evaluate milestones and notify newly unlocked ones
+    function evaluateMilestones(stats) {
+      const newlyUnlocked = [];
+      const unlockedSet = new Set(state.unlockedMilestones);
+
+      GLOBAL_MILESTONES.forEach((m) => {
+        const targetCount = getEffectiveMilestoneTarget(m, stats);
+        if (stats.uniqueShinies >= targetCount && !unlockedSet.has(m.id)) {
+          unlockedSet.add(m.id);
+          newlyUnlocked.push({
+            label: m.title,
+            detail: m.dynamicCatchAll
+              ? `${m.reward} (Adjusted goal: ${targetCount} shinies, ${stats.totalLocked} locked excluded)`
+              : m.reward,
+          });
+        }
+      });
+
+      REGIONS.forEach((r) => {
+        const rCount = stats.regionShinies[r.id] || 0;
+        REGION_TIERS.forEach((tier) => {
+          const mid = `r_${r.id}_${tier.tier}`;
+          if (rCount >= tier.count && !unlockedSet.has(mid)) {
+            unlockedSet.add(mid);
+            newlyUnlocked.push({
+              label: `${r.name} ${tier.label} Milestone`,
+              detail: `Caught ${tier.count} shiny ${r.name} Pokémon!`,
+            });
+          }
+        });
+      });
+
+      if (newlyUnlocked.length > 0) {
+        state.unlockedMilestones = Array.from(unlockedSet);
+        saveState();
+        newlyUnlocked.forEach((item) => {
+          showToast('Milestone Unlocked!', `${item.label} — ${item.detail}`, 'amber');
+        });
+      }
+
+      return unlockedSet;
+    }
+
+    function getHunterRank(uniqueShinies) {
+      if (uniqueShinies >= 500) return 'Grand Shiny Master';
+      if (uniqueShinies >= 250) return 'Mythic Dex Hunter';
+      if (uniqueShinies >= 100) return 'Shiny Centurion';
+      if (uniqueShinies >= 50) return 'Ace Shiny Ranger';
+      if (uniqueShinies >= 25) return 'Dedicated Tracker';
+      if (uniqueShinies >= 10) return 'Spark Apprentice';
+      if (uniqueShinies >= 1) return 'First Spark Hunter';
+      return 'Novice Spark';
+    }
+
+    // Render Active Hunt Banner at Top
+    function renderActiveHuntBanner() {
+      const banner = document.getElementById('active-hunt-banner');
+      const huntId = state.activeHuntId;
+
+      if (!huntId || huntId < 1 || huntId > TOTAL_POKEMON) {
+        banner.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-slate-900/90 border border-dashed border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-lg shrink-0">
+                ★
+              </div>
+              <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-300">Active Hunt Target</div>
+                <p class="text-sm font-semibold text-white">No Pokémon currently marked as hunting</p>
+                <p class="text-xs text-slate-400">Click <span class="text-amber-300 font-semibold">"Hunt"</span> on any Pokémon card below to pin it here with quick Reset, Dup &amp; Fail buttons.</p>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const poke = catalog[huntId - 1];
+      const entry = getEntry(huntId);
+      const sprites = getSpriteUrls(huntId, entry.shiny);
+
+      banner.innerHTML = `
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-950/80 border ${entry.shiny ? 'border-amber-300 shiny-shimmer' : 'border-dexborder'} flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="${sprites.primary}" alt="${escapeHtml(poke.name)}"
+                onerror="if(this.src!=='${sprites.fallback}')this.src='${sprites.fallback}';"
+                class="sprite-img w-14 h-14 sm:w-16 sm:h-16 object-contain" />
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">
+                  Currently Hunting
+                </span>
+                <span class="text-xs font-mono font-bold text-slate-400">${poke.dex}</span>
+                <span class="text-xs text-slate-400">• ${poke.regionName}</span>
+                ${entry.game ? `<span class="text-xs px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">${escapeHtml(entry.game)}</span>` : ''}
+                ${entry.shiny ? `<span class="text-xs px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 border border-amber-400/40 font-semibold">★ Shiny Checked</span>` : ''}
+              </div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-1">${escapeHtml(poke.name)}</h2>
+              <div class="flex flex-wrap items-center gap-4 mt-1.5 text-xs font-semibold">
+                <span class="text-emerald-300">Resets: <span id="banner-resets" class="font-mono text-sm">${entry.resets}</span></span>
+                <span class="text-cyan-300">Dups: <span id="banner-dups" class="font-mono text-sm">${entry.dups}</span></span>
+                <span class="text-rose-400">Fails: <span id="banner-fails" class="font-mono text-sm">${entry.fails}</span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Buttons Directly in Top Banner -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-action="inc-reset" data-id="${huntId}"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 transition cursor-pointer">
+              +1 Reset
+            </button>
+            <button type="button" data-action="inc-dup" data-id="${huntId}"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 transition cursor-pointer">
+              +1 Dup
+            </button>
+            <button type="button" data-action="inc-fail" data-id="${huntId}"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/40 transition cursor-pointer">
+              +1 Fail
+            </button>
+            <button type="button" data-action="clear-hunt"
+              class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-dexborder transition cursor-pointer">
+              Stop Hunting
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Render Statistics & Progress Bars & Milestones
+    function renderStatsAndProgress() {
+      const stats = computeStats();
+      const unlockedSet = evaluateMilestones(stats);
+
+      document.getElementById('stat-unique').textContent = stats.uniqueShinies.toLocaleString();
+      document.getElementById('stat-unique-pct').textContent = `${((stats.uniqueShinies / TOTAL_POKEMON) * 100).toFixed(2)}% of 1025`;
+      document.getElementById('stat-dups').textContent = stats.totalDups.toLocaleString();
+      document.getElementById('stat-resets').textContent = stats.totalResets.toLocaleString();
+      document.getElementById('stat-fails').textContent = stats.totalFails.toLocaleString();
+      document.getElementById('stat-locked').textContent = stats.totalLocked.toLocaleString();
+      document.getElementById('stat-total-shinies').textContent = stats.totalShinyPulls.toLocaleString();
+
+      // Overall progress bar
+      const overallPct = (stats.uniqueShinies / TOTAL_POKEMON) * 100;
+      document.getElementById('overall-progress-label').textContent =
+        `${stats.uniqueShinies} / ${TOTAL_POKEMON} (${overallPct.toFixed(2)}%)`;
+      document.getElementById('overall-progress-bar').style.width = `${Math.min(100, overallPct)}%`;
+
+      // Regional progress bars
+      const regGrid = document.getElementById('region-progress-grid');
+      regGrid.innerHTML = REGIONS.map((r) => {
+        const totalInRegion = r.end - r.start + 1;
+        const caught = stats.regionShinies[r.id] || 0;
+        const pct = (caught / totalInRegion) * 100;
+        const isSelected = String(viewState.gen) === String(r.id);
+
+        return `
+          <button type="button" data-select-gen="${r.id}"
+            class="text-left rounded-xl p-3 border transition cursor-pointer ${
+              isSelected
+                ? 'bg-dexcard2 border-amber-400/70 ring-1 ring-amber-400/30'
+                : 'bg-slate-900/70 hover:bg-slate-900 border-dexborder'
+            }">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-bold text-white">${r.name} <span class="text-slate-400 font-normal">(Gen ${r.id})</span></span>
+              <span class="font-mono font-semibold text-amber-300">${caught}/${totalInRegion} (${pct.toFixed(1)}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-gradient-to-r ${r.accent} transition-all duration-300" style="width: ${Math.min(100, pct)}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Hunter Rank & Milestones UI
+      document.getElementById('hunter-rank-badge').textContent = `Rank: ${getHunterRank(stats.uniqueShinies)}`;
+
+      const totalPossibleMilestones = GLOBAL_MILESTONES.length + REGIONS.length * REGION_TIERS.length;
+      document.getElementById('milestones-unlocked-count').textContent =
+        `${unlockedSet.size} / ${totalPossibleMilestones} Milestones Unlocked`;
+
+      const globalList = document.getElementById('global-milestones-list');
+      globalList.innerHTML = GLOBAL_MILESTONES.map((m) => {
+        const targetCount = getEffectiveMilestoneTarget(m, stats);
+        const done = stats.uniqueShinies >= targetCount;
+        const progressPct = Math.min(100, (stats.uniqueShinies / targetCount) * 100);
+        const dynamicNote = m.dynamicCatchAll
+          ? `<p class="text-[11px] text-amber-200/90 mt-1">Catch-All Goal: ${targetCount} (1025 − ${stats.totalLocked} shiny locked)</p>`
+          : '';
+        return `
+          <div class="rounded-xl p-3 border ${
+            done
+              ? 'bg-amber-400/10 border-amber-400/45'
+              : 'bg-slate-900/70 border-dexborder'
+          }">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold ${done ? 'text-amber-300' : 'text-white'}">${escapeHtml(m.title)}</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full ${
+                done ? 'bg-amber-400 text-slate-950 font-bold' : 'bg-slate-800 text-slate-300'
+              }">${stats.uniqueShinies}/${targetCount}</span>
+            </div>
+            <p class="text-[11px] text-slate-300 mt-1">${escapeHtml(m.reward)}</p>
+            ${dynamicNote}
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mt-2">
+              <div class="h-full ${done ? 'bg-amber-400' : 'bg-indigo-400'} transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const regMilestonesList = document.getElementById('regional-milestones-list');
+      regMilestonesList.innerHTML = REGIONS.map((r) => {
+        const rCount = stats.regionShinies[r.id] || 0;
+        const badgesHtml = REGION_TIERS.map((tier) => {
+          const earned = rCount >= tier.count;
+          return `
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+              earned
+                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                : 'bg-slate-800/80 text-slate-400 border-dexborder'
+            }">
+              ${earned ? '✓ ' : ''}${tier.label}
+            </span>
+          `;
+        }).join('');
+
+        return `
+          <div class="rounded-xl bg-slate-900/70 border border-dexborder p-3 flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">${r.name}</span>
+              <span class="text-xs font-mono text-amber-300">${rCount} shinies</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${badgesHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Filter catalog according to active search, gen, type, and status
+    function getFilteredPokemon() {
+      const q = viewState.search.trim().toLowerCase();
+      const qNum = q.replace(/^#/, '');
+
+      return catalog.filter((poke) => {
+        const entry = getEntry(poke.id);
+
+        if (viewState.gen !== 'all' && String(poke.genId) !== String(viewState.gen)) {
+          return false;
+        }
+
+        if (viewState.type !== 'all' && !poke.types.includes(viewState.type)) {
+          return false;
+        }
+
+        if (viewState.status === 'shiny' && !entry.shiny) return false;
+        if (viewState.status === 'unshiny' && entry.shiny) return false;
+        if (viewState.status === 'hunting' && state.activeHuntId !== poke.id) return false;
+        if (viewState.status === 'locked' && !entry.locked) return false;
+        if (
+          viewState.status === 'activity' &&
+          (Number(entry.resets) || 0) === 0 &&
+          (Number(entry.dups) || 0) === 0 &&
+          (Number(entry.fails) || 0) === 0
+        ) {
+          return false;
+        }
+
+        if (q) {
+          const matchesName = poke.name.toLowerCase().includes(q);
+          const matchesDex =
+            poke.dex.toLowerCase().includes(q) ||
+            String(poke.id) === qNum ||
+            String(poke.id).padStart(4, '0').includes(qNum);
+          const matchesType = poke.types.some((t) => t.toLowerCase().includes(q));
+          if (!matchesName && !matchesDex && !matchesType) return false;
+        }
+
+        return true;
+      });
+    }
+
+    // Render paginated Pokémon grid
+    function renderGrid() {
+      const filtered = getFilteredPokemon();
+      const totalMatched = filtered.length;
+      const pageSize = viewState.pageSize === 1025 ? Math.max(1, totalMatched) : viewState.pageSize;
+      const totalPages = Math.max(1, Math.ceil(totalMatched / pageSize));
+
+      if (viewState.page > totalPages) viewState.page = totalPages;
+      if (viewState.page < 1) viewState.page = 1;
+
+      const startIdx = (viewState.page - 1) * pageSize;
+      const pageItems = viewState.pageSize === 1025 ? filtered : filtered.slice(startIdx, startIdx + pageSize);
+
+      const grid = document.getElementById('pokemon-grid');
+      const emptyState = document.getElementById('empty-state');
+      const paginationBar = document.getElementById('pagination-bar');
+
+      document.getElementById('results-count').textContent =
+        `Showing ${pageItems.length} of ${totalMatched} Pokémon`;
+      document.getElementById('page-info').textContent =
+        `Page ${viewState.page} of ${totalPages}`;
+
+      document.getElementById('btn-prev-page').disabled = viewState.page <= 1;
+      document.getElementById('btn-next-page').disabled = viewState.page >= totalPages;
+
+      if (pageItems.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        paginationBar.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      paginationBar.classList.remove('hidden');
+
+      grid.innerHTML = pageItems.map((poke) => {
+        const entry = getEntry(poke.id);
+        const isHunting = state.activeHuntId === poke.id;
+        const sprites = getSpriteUrls(poke.id, entry.shiny);
+
+        const typeBadges = poke.types
+          .map((t) => {
+            const cls = TYPE_BADGE_COLORS[t] || 'bg-slate-700 text-slate-200 border-slate-500/30';
+            return `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${cls}">${escapeHtml(t)}</span>`;
+          })
+          .join('');
+
+        return `
+          <article id="poke-card-${poke.id}"
+            class="dex-card relative rounded-2xl border p-4 flex flex-col justify-between gap-3 transition ${
+              entry.shiny
+                ? 'bg-gradient-to-b from-amber-400/12 via-dexcard to-dexcard border-amber-400/55 shiny-shimmer shadow-lg shadow-amber-950/20'
+                : isHunting
+                ? 'bg-dexcard border-amber-400/70 ring-1 ring-amber-400/30'
+                : 'bg-dexcard hover:bg-dexcard2/70 border-dexborder'
+            }">
+
+            <!-- Top Row: Dex #, Region, Shiny Lock & Hunting Toggle -->
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-mono font-extrabold text-slate-400">${poke.dex}</span>
+                <span class="text-[11px] text-slate-500">• ${poke.regionName}</span>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-action="toggle-lock" data-id="${poke.id}"
+                  title="${entry.locked ? 'Unlock Shiny Checkbox' : 'Mark as Shiny Locked'}"
+                  class="px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    entry.locked
+                      ? 'bg-purple-500/25 text-purple-200 border-purple-400/50'
+                      : 'bg-slate-800/90 hover:bg-slate-700 text-slate-400 border-dexborder'
+                  }">
+                  ${entry.locked ? '🔒 Locked' : '🔓 Lock'}
+                </button>
+
+                <button type="button" data-action="toggle-hunt" data-id="${poke.id}"
+                  title="Set as Currently Hunting"
+                  class="px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    isHunting
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-800/90 hover:bg-slate-700 text-slate-300 border-dexborder'
+                  }">
+                  ${isHunting ? '★ Hunting' : 'Hunt'}
+                </button>
+              </div>
+            </div>
+
+            <!-- Sprite & Name / Types -->
+            <div class="flex items-center gap-3">
+              <div class="w-20 h-20 rounded-xl bg-slate-950/75 border border-dexborder/80 flex items-center justify-center shrink-0">
+                <img src="${sprites.primary}" alt="${escapeHtml(poke.name)}" loading="lazy"
+                  onerror="if(this.src!=='${sprites.fallback}')this.src='${sprites.fallback}';"
+                  class="sprite-img w-16 h-16 object-contain" />
+              </div>
+
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-base font-extrabold text-white truncate">${escapeHtml(poke.name)}</h3>
+                  ${entry.shiny ? '<span class="text-amber-300 text-sm font-bold" title="Shiny Caught">★</span>' : ''}
+                </div>
+                <div class="flex flex-wrap gap-1 mt-1">${typeBadges}</div>
+
+                <!-- Game Tag / Add Game Button -->
+                <div class="mt-2 flex items-center gap-1.5 flex-wrap">
+                  <button type="button" data-action="open-game" data-id="${poke.id}"
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-md border transition cursor-pointer ${
+                      entry.game
+                        ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40 hover:bg-indigo-500/30'
+                        : 'bg-slate-800/80 text-slate-400 border-dashed border-slate-600 hover:text-white hover:border-slate-400'
+                    }">
+                    ${entry.game ? `🎮 ${escapeHtml(entry.game)}` : '+ Add Game'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Shiny Checkbox Bar -->
+            <label class="flex items-center justify-between rounded-xl px-3 py-2 border transition ${
+              entry.locked
+                ? 'bg-purple-950/25 border-purple-500/30 opacity-70 cursor-not-allowed'
+                : entry.shiny
+                ? 'bg-amber-400/15 border-amber-400/40 cursor-pointer'
+                : 'bg-slate-900/80 hover:bg-slate-900 border-dexborder cursor-pointer'
+            }">
+              <span class="text-xs font-bold ${entry.shiny ? 'text-amber-300' : 'text-slate-200'}">
+                ${entry.locked ? 'Shiny Locked (Cannot Check)' : entry.shiny ? '★ Shiny Caught!' : 'Mark as Shiny'}
+              </span>
+              <input type="checkbox" data-action="toggle-shiny" data-id="${poke.id}"
+                ${entry.shiny ? 'checked' : ''} ${entry.locked ? 'disabled' : ''}
+                class="w-4 h-4 accent-amber-400 rounded cursor-pointer disabled:cursor-not-allowed" />
+            </label>
+
+            <!-- Counters: Resets, Duplicates, Fails -->
+            <div class="grid grid-cols-3 gap-1.5 pt-0.5">
+              <!-- Resets -->
+              <div class="rounded-xl bg-slate-900/90 border border-dexborder p-2 text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Resets</div>
+                <div class="text-sm font-mono font-extrabold text-white mt-0.5">${entry.resets}</div>
+                <div class="flex items-center justify-center gap-1 mt-1.5">
+                  <button type="button" data-action="dec-reset" data-id="${poke.id}"
+                    class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">−</button>
+                  <button type="button" data-action="inc-reset" data-id="${poke.id}"
+                    class="px-2 h-6 rounded-md bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 text-[11px] font-extrabold cursor-pointer">+1</button>
+                </div>
+              </div>
+
+              <!-- Duplicates -->
+              <div class="rounded-xl bg-slate-900/90 border border-dexborder p-2 text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Dups</div>
+                <div class="text-sm font-mono font-extrabold text-white mt-0.5">${entry.dups}</div>
+                <div class="flex items-center justify-center gap-1 mt-1.5">
+                  <button type="button" data-action="dec-dup" data-id="${poke.id}"
+                    class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">−</button>
+                  <button type="button" data-action="inc-dup" data-id="${poke.id}"
+                    class="px-2 h-6 rounded-md bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 border border-cyan-400/30 text-[11px] font-extrabold cursor-pointer">+1</button>
+                </div>
+              </div>
+
+              <!-- Fails -->
+              <div class="rounded-xl bg-slate-900/90 border border-dexborder p-2 text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Fails</div>
+                <div class="text-sm font-mono font-extrabold text-white mt-0.5">${entry.fails}</div>
+                <div class="flex items-center justify-center gap-1 mt-1.5">
+                  <button type="button" data-action="dec-fail" data-id="${poke.id}"
+                    class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">−</button>
+                  <button type="button" data-action="inc-fail" data-id="${poke.id}"
+                    class="px-2 h-6 rounded-md bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/30 text-[11px] font-extrabold cursor-pointer">+1</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function refreshAll() {
+      saveState();
+      renderActiveHuntBanner();
+      renderStatsAndProgress();
+      renderGrid();
+    }
+
+    // Delegated click handler for cards, banner, and region bars
+    document.addEventListener('click', (event) => {
+      const genBtn = event.target.closest('[data-select-gen]');
+      if (genBtn) {
+        const selected = genBtn.getAttribute('data-select-gen');
+        viewState.gen = String(viewState.gen) === String(selected) ? 'all' : selected;
+        viewState.page = 1;
+        document.getElementById('gen-filter').value = viewState.gen;
+        renderStatsAndProgress();
+        renderGrid();
+        return;
+      }
+
+      const actionEl = event.target.closest('[data-action]');
+      if (!actionEl) return;
+
+      // Ignore checkbox change handled by 'change' event
+      if (actionEl.tagName === 'INPUT' && actionEl.type === 'checkbox') return;
+
+      const action = actionEl.getAttribute('data-action');
+      const id = Number(actionEl.getAttribute('data-id'));
+
+      if (action === 'clear-hunt') {
+        state.activeHuntId = null;
+        refreshAll();
+        return;
+      }
+
+      if (!id || id < 1 || id > TOTAL_POKEMON) return;
+      const entry = getEntry(id);
+      const poke = catalog[id - 1];
+
+      switch (action) {
+        case 'toggle-lock': {
+          entry.locked = !entry.locked;
+          if (entry.locked && entry.shiny) {
+            entry.shiny = false;
+          }
+          showToast(
+            entry.locked ? 'Shiny Locked' : 'Shiny Unlocked',
+            `${poke.name} (${poke.dex}) ${entry.locked ? 'is marked shiny locked.' : 'can now be checked as shiny.'}`,
+            entry.locked ? 'indigo' : 'emerald'
+          );
+          refreshAll();
+          break;
+        }
+        case 'toggle-hunt': {
+          if (state.activeHuntId === id) {
+            state.activeHuntId = null;
+            showToast('Hunt Cleared', `Stopped hunting ${poke.name}.`, 'indigo');
+          } else {
+            state.activeHuntId = id;
+            showToast('Active Hunt Set', `Now hunting ${poke.name} (${poke.dex})!`, 'amber');
+          }
+          refreshAll();
+          break;
+        }
+        case 'open-game': {
+          openGameModal(id);
+          break;
+        }
+        case 'inc-reset': {
+          entry.resets = (Number(entry.resets) || 0) + 1;
+          refreshAll();
+          break;
+        }
+        case 'dec-reset': {
+          entry.resets = Math.max(0, (Number(entry.resets) || 0) - 1);
+          refreshAll();
+          break;
+        }
+        case 'inc-dup': {
+          entry.dups = (Number(entry.dups) || 0) + 1;
+          refreshAll();
+          break;
+        }
+        case 'dec-dup': {
+          entry.dups = Math.max(0, (Number(entry.dups) || 0) - 1);
+          refreshAll();
+          break;
+        }
+        case 'inc-fail': {
+          entry.fails = (Number(entry.fails) || 0) + 1;
+          refreshAll();
+          break;
+        }
+        case 'dec-fail': {
+          entry.fails = Math.max(0, (Number(entry.fails) || 0) - 1);
+          refreshAll();
+          break;
+        }
+      }
+    });
+
+    // Delegated change handler for Shiny Checkboxes
+    document.addEventListener('change', (event) => {
+      const target = event.target;
+      if (target && target.matches('input[type="checkbox"][data-action="toggle-shiny"]')) {
+        const id = Number(target.getAttribute('data-id'));
+        const entry = getEntry(id);
+        const poke = catalog[id - 1];
+
+        if (entry.locked) {
+          target.checked = false;
+          showToast('Shiny Locked', `${poke.name} is shiny locked and cannot be checked.`, 'rose');
+          return;
+        }
+
+        entry.shiny = Boolean(target.checked);
+        refreshAll();
+      }
+    });
+
+    // Game Modal Controls
+    function openGameModal(id) {
+      activeGameModalId = id;
+      const poke = catalog[id - 1];
+      const entry = getEntry(id);
+      const modal = document.getElementById('game-modal');
+      const select = document.getElementById('game-preset-select');
+      const customInput = document.getElementById('game-custom-input');
+
+      document.getElementById('game-modal-title').textContent = `Game for ${poke.name} (${poke.dex})`;
+
+      const optionExists = Array.from(select.options).some((opt) => opt.value === entry.game);
+      if (optionExists) {
+        select.value = entry.game;
+        customInput.value = '';
+      } else {
+        select.value = '';
+        customInput.value = entry.game || '';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeGameModal() {
+      activeGameModalId = null;
+      const modal = document.getElementById('game-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('btn-close-game-modal').addEventListener('click', closeGameModal);
+    document.getElementById('btn-save-game').addEventListener('click', () => {
+      if (!activeGameModalId) return;
+      const entry = getEntry(activeGameModalId);
+      const customVal = document.getElementById('game-custom-input').value.trim();
+      const presetVal = document.getElementById('game-preset-select').value;
+      entry.game = customVal || presetVal || '';
+      closeGameModal();
+      refreshAll();
+    });
+    document.getElementById('btn-clear-game').addEventListener('click', () => {
+      if (!activeGameModalId) return;
+      const entry = getEntry(activeGameModalId);
+      entry.game = '';
+      closeGameModal();
+      refreshAll();
+    });
+
+    // Filter & Search Listeners
+    const searchInput = document.getElementById('search-input');
+    const clearSearchBtn = document.getElementById('btn-clear-search');
+
+    searchInput.addEventListener('input', (e) => {
+      viewState.search = e.target.value;
+      viewState.page = 1;
+      clearSearchBtn.classList.toggle('hidden', !viewState.search.trim());
+      renderGrid();
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      viewState.search = '';
+      viewState.page = 1;
+      clearSearchBtn.classList.add('hidden');
+      renderGrid();
+    });
+
+    document.getElementById('gen-filter').addEventListener('change', (e) => {
+      viewState.gen = e.target.value;
+      viewState.page = 1;
+      renderStatsAndProgress();
+      renderGrid();
+    });
+
+    document.getElementById('type-filter').addEventListener('change', (e) => {
+      viewState.type = e.target.value;
+      viewState.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById('page-size').addEventListener('change', (e) => {
+      viewState.pageSize = Number(e.target.value) || 96;
+      viewState.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById('status-pills').addEventListener('click', (e) => {
+      const pill = e.target.closest('.status-pill');
+      if (!pill) return;
+      viewState.status = pill.getAttribute('data-status') || 'all';
+      viewState.page = 1;
+
+      document.querySelectorAll('.status-pill').forEach((btn) => {
+        const active = btn.getAttribute('data-status') === viewState.status;
+        btn.className = active
+          ? 'status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-400 text-slate-950 transition cursor-pointer'
+          : 'status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer';
+      });
+
+      renderGrid();
+    });
+
+    document.getElementById('btn-reset-filters').addEventListener('click', () => {
+      viewState.search = '';
+      viewState.gen = 'all';
+      viewState.type = 'all';
+      viewState.status = 'all';
+      viewState.page = 1;
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      document.getElementById('gen-filter').value = 'all';
+      document.getElementById('type-filter').value = 'all';
+
+      document.querySelectorAll('.status-pill').forEach((btn) => {
+        const active = btn.getAttribute('data-status') === 'all';
+        btn.className = active
+          ? 'status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-400 text-slate-950 transition cursor-pointer'
+          : 'status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-dexborder transition cursor-pointer';
+      });
+
+      renderStatsAndProgress();
+      renderGrid();
+    });
+
+    // Pagination Listeners
+    document.getElementById('btn-prev-page').addEventListener('click', () => {
+      if (viewState.page > 1) {
+        viewState.page--;
+        renderGrid();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    document.getElementById('btn-next-page').addEventListener('click', () => {
+      viewState.page++;
+      renderGrid();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Export / Import / Reset Listeners
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const payload = JSON.stringify(state, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `shiny-dex-tracker-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Export Complete', 'Downloaded your Shiny Dex JSON backup.', 'emerald');
+    });
+
+    document.getElementById('import-file').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          state = {
+            entries: parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {},
+            activeHuntId: typeof parsed.activeHuntId === 'number' ? parsed.activeHuntId : null,
+            unlockedMilestones: Array.isArray(parsed.unlockedMilestones) ? parsed.unlockedMilestones : [],
+          };
+          refreshAll();
+          showToast('Import Successful', 'Restored your Shiny Dex tracker data.', 'emerald');
+        } catch (err) {
+          showToast('Import Failed', 'Invalid JSON file format.', 'rose');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    const confirmModal = document.getElementById('confirm-reset-modal');
+    document.getElementById('btn-reset-all').addEventListener('click', () => {
+      confirmModal.classList.remove('hidden');
+      confirmModal.classList.add('flex');
+    });
+    document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+    });
+    document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+      state = createDefaultState();
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+      refreshAll();
+      showToast('Data Reset', 'All Shiny Dex tracking data has been cleared.', 'amber');
+    });
+
+    /**
+     * Background PokeAPI v2 hydration:
+     * Fetches official names & types for #1-#1025 in clean batches so search by
+     * name/type works across all 1025 Pokémon while keeping instant offline fallback.
+     */
+    async function hydratePokeApiCatalog() {
+      try {
+        const res = await fetch(`https://pokeapi.co/api/v2/pokemon?limit=${TOTAL_POKEMON}&offset=0`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data.results)) return;
+
+        data.results.forEach((item, index) => {
+          const id = index + 1;
+          if (id <= TOTAL_POKEMON && item && item.name) {
+            catalog[id - 1].name = formatTitleCase(item.name);
+          }
+        });
+
+        // Fetch types in small parallel chunks to avoid rate-limit spikes
+        const chunkSize = 85;
+        for (let start = 1; start <= TOTAL_POKEMON; start += chunkSize) {
+          const end = Math.min(TOTAL_POKEMON, start + chunkSize - 1);
+          const promises = [];
+          for (let id = start; id <= end; id++) {
+            promises.push(
+              fetch(`https://pokeapi.co/api/v2/pokemon/${id}`)
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => {
+                  if (d && Array.isArray(d.types) && d.types.length > 0) {
+                    catalog[id - 1].types = d.types.map((t) => t.type.name);
+                  }
+                })
+                .catch(() => {})
+            );
+          }
+          await Promise.all(promises);
+        }
+
+        renderActiveHuntBanner();
+        renderGrid();
+      } catch (err) {
+        // Offline or network-blocked fallback keeps Gen 1 baseline + sprites working seamlessly
+      }
+    }
+
+    // Boot App
+    initFilterOptions();
+    renderActiveHuntBanner();
+    renderStatsAndProgress();
+    renderGrid();
+    hydratePokeApiCatalog();
+  </script>
+</body>
+</html>
